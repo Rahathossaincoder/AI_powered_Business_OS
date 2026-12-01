@@ -20,6 +20,13 @@ step 7: create superuser:
             username: rahat
             email: rahat@gmail.com
             password: 123
+            \\
+            To fix this error...
+            All changes are in the users app:
+                users/models.py — email-based user manager
+                users/tests.py — superuser creation tests
+                users/migrations/0002_alter_user_managers.py — manager migration
+        \\
 
 step 7: pip freeze > requirements.txt
         just write :pip install -r requirements.txt
@@ -38,4 +45,67 @@ Step 10: write permissions; first write a global permission.py
 Step 11: then write admin.py in each apps
 
 Step 12: now write views.py in each apps and urls.py in each apps and then include them in backend/urls.py
+--------------------------------------------------------------------------------------------------------------
+Step 1: Create the React project:
+        npm create vite@latest frontend -- --template react
+Step 2: install dependencies:
+        cd frontend
+        npm install
+        npm install axios react-router-dom
+        npm install tailwindcss @tailwindcss/vite
+Step 3: configure tailwindcss inside vite.config.js:
+        import { defineConfig } from "vite";
+        import react from "@vitejs/plugin-react";
+        import tailwindcss from "@tailwindcss/vite";
+
+        export default defineConfig({
+        plugins: [react(), tailwindcss()],
+        });
+Step 4: In src/index.css, replace the existing CSS with:
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        @import "tailwindcss";
+
+        body {
+        font-family: 'Inter', sans-serif;
+        background-color: #f3f4f6;
+        color: #111827;
+        -webkit-font-smoothing: antialiased;
+        }
+Step 5: while creating ai analysis:
+        Sidebar.jsx
+        Contains the left navigation menu.
+
+        AIAnalyst.jsx
+        Contains your main AI page: buttons, chat, input, and branch selector.
+
+        DashboardLayout.jsx
+        Places the sidebar on the left and the page content on the right.
+
+        App.jsx
+        Tells React which page to show when you visit a URL.
+-------------------------------------------------------------------------------
+CONNECTING AI:
+Step 1: pip install ollama
+Step 2: ask_database.py
+Step 3: analytics/urls.py
+                ↓
+        AnalyticsChatView in analytics/views.py
+                ↓
+        query_database_assistant()
+                ↓
+        analytics/ai/ai_service.py
+                ↓
+        Ollama qwen3.5:4b
+                ↓
+        execute_sqlite_query()
+                ↓
+        backend/db.sqlite3
+                ↓
+        Natural-language response
+Step 4: 
+        analytics/ai/init.py
+        analytics/ai/ai_service.py
+        analytics/views.py
+        analytics/urls.py
+
 

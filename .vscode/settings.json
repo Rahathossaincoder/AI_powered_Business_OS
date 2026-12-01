@@ -1,5 +1,5 @@
 {
-  "python.defaultInterpreterPath": "/Users/abumdashrafulrahat/Desktop/Software Engineering/backend/venv2/bin/python",
+  "python.defaultInterpreterPath": "/Users/abumdashrafulrahat/Desktop/Software Engineering/backend/.venv_new/bin/python",
   "python.analysis.extraPaths": [
     "/Users/abumdashrafulrahat/Desktop/Software Engineering/backend"
   ],

@@ -137,12 +137,17 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
+# Single-owner permission configuration:
+# Set to your owner email (e.g. 'rahat@gmail.com') to restrict access to that exact account.
+# Leave empty ('') to allow only Django superuser accounts.
+APP_OWNER_EMAIL = ''
+
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ),
     'DEFAULT_PERMISSION_CLASSES': (
-        'rest_framework.permissions.IsAuthenticated',
+        'backend.permissions.IsAuthenticatedAndActive',
     ),
     'DEFAULT_RENDERER_CLASSES': (
         'rest_framework.renderers.JSONRenderer',
