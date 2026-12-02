@@ -107,5 +107,50 @@ Step 4:
         analytics/ai/ai_service.py
         analytics/views.py
         analytics/urls.py
+----------------------------------------------------------
+How authentication works:
+in File: Login.jsx:
+const [email, setEmail] = useState("");
+
+onChange={(e) => setEmail(e.target.value)}
+const [password, setPassword] = useState("");
+onChange={(e) => setPassword(e.target.value)}
+
+After user clicks:
+        <form onSubmit={handleSubmit}>
+        it calls:
+                const handleSubmit = async (e) => {
+                        await login(email.trim(), password);
+        AuthProvider.jsx:
+                        const login = async (email, password) => {
+        const owner = await loginRequest(email, password);
+        setUser(owner);
+        return owner;
+        };
+        ---it calls loginRequest() from authService.
+
+authService.js:
+
+const { data: tokens } = await api.post("token/", {
+  email,
+  password,
+});
+
+--This line sends email and password to django
+and request body contains:
+
+{
+  "email": "user@example.com",
+  "password": "your-password"
+}
+
+then:
+        Store the tokens returned by Django by authService.js
+        localStorage.setItem(ACCESS_TOKEN_KEY, tokens.access);
+        localStorage.setItem(REFRESH_TOKEN_KEY, tokens.refresh);
+Then code verifies the logged-in user:
+        return await getCurrentOwner();
+        this sends const { data } = await api.get("users/me/");
+AuthProvider.jsx: setUser(owner); -- Save the authenticated user in React
 
 
