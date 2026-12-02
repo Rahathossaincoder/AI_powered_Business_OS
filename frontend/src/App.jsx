@@ -5,6 +5,7 @@ import DashboardLayout from "./layouts/DashboardLayout";
 import AIAnalyst from "./pages/analytics/AIAnalyst";
 import Login from "./pages/auth/Login";
 import Register from "./pages/auth/Register";
+import Dashboard from "./pages/dashboard/Dashboard";
 
 function App() {
   return (
@@ -15,9 +16,10 @@ function App() {
           <Route path="/register" element={<Register />} />
           <Route element={<ProtectedRoute />}>
             <Route element={<DashboardLayout />}>
-              <Route path="/" element={<AIAnalyst />} />
-              <Route path="/ai-analyst" element={<AIAnalyst />} />
-            </Route>
+  <Route path="/" element={<Dashboard />} />
+  <Route path="/dashboard" element={<Dashboard />} />
+  <Route path="/ai-analyst" element={<AIAnalyst />} />
+</Route>
           </Route>
           <Route path="*" element={<Navigate to="/ai-analyst" replace />} />
         </Routes>
