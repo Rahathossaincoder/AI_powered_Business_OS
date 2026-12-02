@@ -1,7 +1,13 @@
 from rest_framework import generics
-from .models import AuditLog
-from .serializers import AuditLogSerializer
+from .models import Customer
+from .serializers import CustomerSerializer
 
-class AuditLogListCreateView(generics.ListCreateAPIView):
-    queryset = AuditLog.objects.all().order_by('-created_at')
-    serializer_class = AuditLogSerializer
+
+class CustomerListCreateView(generics.ListCreateAPIView):
+    queryset = Customer.objects.all().order_by('-created_at')
+    serializer_class = CustomerSerializer
+
+
+class CustomerDetailView(generics.RetrieveUpdateAPIView):
+    queryset = Customer.objects.all()
+    serializer_class = CustomerSerializer
