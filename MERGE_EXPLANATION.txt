@@ -1,0 +1,280 @@
+MERGING MY FRIEND'S BUSINESS OS CODE
+====================================
+
+Purpose
+-------
+This document explains how I integrated the code in the Back and Front
+folders into the existing AI_powered_Business_OS project, what files and
+lines were changed or added, what problems appeared, and how I solved them.
+
+The line numbers below refer to the current files after the merge. They are
+not Git diff line numbers. The original Back and Front folders were kept;
+the runnable application uses the existing lowercase backend and frontend
+folders.
+
+Summary of the merge
+--------------------
+I connected the friend's account registration, login, and AI Analyst
+features to the existing Django and React application. I kept the existing
+Products and Inventory pages. The supplied React components remain JSX; I
+did not convert them to TSX.
+
+BACKEND CHANGES
+---------------
+
+1. User model and email-based login
+
+File: backend/users/models.py
+
+- Lines 6-16 add a UserManager.create_user method that accepts an email,
+  hashes the password, and saves the account.
+- Lines 18-26 add the superuser creation method and enforce the required
+  staff/superuser flags.
+- Lines 28-34 configure the existing User model to authenticate by email.
+  The username field is now optional, allowing the existing model and data
+  to work with the friend's email-based login.
+- The Employee model below these lines was retained rather than replaced
+  with the friend's incompatible version.
+
+This is why the Django Admin login identifier is now the account email
+instead of the old username. Existing password hashes were not reset by
+these changes.
+
+2. Workspace data needed for registration
+
+File: backend/core/models.py
+
+- Line 8 adds an optional email field to the existing Organization model.
+  Registration needs to store the owner's email on the new workspace.
+- The existing Branch model was kept; registration creates its main branch
+  using fields that already exist in this project.
+
+Migration: backend/core/migrations/0002_organization_email.py
+
+- Adds the new nullable email column. It does not replace the organizations
+  table or delete its existing rows.
+
+3. Registration and owner endpoints
+
+File: backend/users/views.py
+
+- Lines 15-31 create a personal Organization, its main Branch, and an
+  Employee record for a new account.
+- Lines 34-51 find an existing workspace or create one if the account has
+  not been linked to one yet.
+- Lines 54-129 validate registration input, reject duplicate email
+  addresses, hash passwords, and return the new account/workspace details.
+- Lines 131 onward return the signed-in user's account and workspace.
+
+New file: backend/users/urls.py
+
+- Lines 5-7 map /api/users/register/ to registration and
+  /api/users/me/ to the current-owner endpoint.
+
+4. Django app and URL wiring
+
+File: backend/config/settings.py
+
+- Line 67 adds analytics to INSTALLED_APPS so Django loads the app and its
+  models and migrations.
+
+File: backend/config/urls.py
+
+- Lines 11-12 include the user and analytics API routes.
+- The existing admin, catalog, inventory, and JWT token routes remain.
+
+5. AI Analytics backend
+
+New directory: backend/analytics/
+
+I copied the friend's analytics app structure into the active Django
+backend: app configuration, models, serializers, admin, URLs, and initial
+migration. I adapted the views and tests to this project's user and
+workspace models.
+
+File: backend/analytics/views.py
+
+- Lines 13 onward expose read-only conversation/message/tool-call
+  collections filtered to the signed-in user's workspace.
+- Lines 40 onward implement the chat endpoint. It requires authentication,
+  validates the message, finds the user's organization, calls the assistant,
+  and returns the answer or an explicit error.
+
+File: backend/analytics/ai/ai_service.py
+
+- Line 11 selects the Ollama model qwen3.5:4b.
+- Lines 67-84 validate generated SQL and reject non-read-only or
+  multi-statement queries.
+- Lines 102-133 create an in-memory SQLite snapshot containing only the
+  current organization's permitted data.
+- Lines 136-160 execute a query against that isolated snapshot and cap
+  returned rows.
+- Lines 163 onward read the permitted application schema.
+- Lines 203 onward call Ollama and provide the database query tool.
+
+The frontend sends plain questions to this endpoint. The AI still needs
+the Ollama Windows application and the configured model installed locally.
+
+6. Backend dependency and migrations
+
+File: backend/requirements.txt
+
+- Line 5 adds the Ollama Python client. This is the Python library used by
+  Django; it is separate from the Ollama desktop/server and model download.
+
+New migrations:
+- backend/analytics/migrations/0001_initial.py creates the analytics
+  conversation, message, and tool-call tables.
+- backend/users/migrations/0002_alter_user_username.py updates the
+  username field for email authentication.
+- backend/users/migrations/0003_alter_user_managers.py records the custom
+  email-based manager.
+
+I applied these migrations to the project database. I also tested the
+migrations on a temporary copy of the pre-existing database and confirmed
+that existing user and organization rows were preserved.
+
+FRONTEND CHANGES
+----------------
+
+1. JSX auth components
+
+New files:
+- frontend/src/context/AuthContext.jsx
+- frontend/src/context/useAuth.js
+- frontend/src/pages/auth/Login.jsx
+- frontend/src/pages/auth/Register.jsx
+- frontend/src/components/ProtectedRoute.jsx
+- frontend/src/components/SignOut.jsx
+
+These add the login and registration pages, hold the signed-in user and
+JWT token state, block private pages until the user is authenticated, and
+provide a sign-out button. The components stay JSX.
+
+File: frontend/tsconfig.json
+
+- Lines 9-10 enable JavaScript imports and disable JS type-checking so the
+  existing TypeScript application can use the JSX without converting it.
+
+2. API services
+
+New file: frontend/src/services/authService.js
+
+- Calls the existing fetch-based API client for token login, registration,
+  and the current-user endpoint.
+- Stores and clears the access/refresh tokens in local storage.
+
+New file: frontend/src/services/analytics.js
+
+- Sends a user's question to /api/analytics/chat/ through the existing API
+  client, which adds the API prefix and authentication headers.
+
+3. Route integration and layout
+
+File: frontend/src/main.tsx
+
+- Lines 6 and 13-15 wrap the existing application in AuthProvider so route
+  components can read the user's session.
+
+File: frontend/src/App.tsx
+
+- Lines 16-17 add /login and /register.
+- Line 18 protects the application routes.
+- Lines 20-26 retain the product/inventory routes and add /ai-analyst.
+
+File: frontend/src/layouts/AppLayout.tsx
+
+- Line 10 adds the AI Analyst link to the existing navigation.
+- Lines 4 and 60 add the sign-out component to the layout.
+
+4. AI Analyst page
+
+New file: frontend/src/pages/analytics/AIAnalyst.jsx
+
+- Lines 1-2 import React hooks and the new analytics API service.
+- Lines 51 onward hold the chat state and user input.
+- Lines 77 onward send the submitted question and display the assistant
+  answer.
+- Lines 87 onward display API/Ollama errors instead of showing a fake
+  successful result.
+
+I removed the source UI's branch selector, canned tool buttons, and fake
+export because those controls were not implemented by this project's
+backend. The page now reflects what the chat API actually supports.
+
+PROBLEMS AND SOLUTIONS
+----------------------
+
+1. The friend's user/workspace definitions did not match the project's
+   existing User, Employee, Organization, and Branch tables.
+   Solution: keep the existing models, add the missing Organization email
+   field, and create workspaces using the existing Employee and Branch
+   fields. This avoids replacing existing tables and preserves their data.
+
+2. Friend analytics views imported backend.permissions, which does not
+   exist in this project.
+   Solution: use the existing Employee-to-Organization relationship to
+   determine the workspace, and filter analytics data to that organization.
+
+3. The supplied frontend code expected directories and an Axios client that
+   were not present in the supplied Front folder or the existing app.
+   Solution: add the needed JSX context/routes and connect them to the
+   project's existing fetch-based API helper.
+
+4. The frontend is TypeScript, but the friend's components are JSX.
+   Solution: enable JS imports in tsconfig and keep the components as JSX.
+
+5. The existing Django user manager required a username, while the login
+   screen authenticates with email.
+   Solution: add an email-based UserManager and set USERNAME_FIELD to email.
+   The Admin login identifier is therefore now the account email.
+
+6. Installing the Python Ollama client does not install the Ollama app or
+   download the AI model.
+   Solution: add the Python dependency, document the separate Ollama/model
+   setup, and make the UI show an error if the local service is unavailable.
+   A live AI model response was not verified until Ollama is installed and
+   qwen3.5:4b is pulled.
+
+VERIFICATION
+------------
+
+- All 24 Django backend tests passed.
+- Django system checks passed.
+- Django reported no missing migrations after the generated migrations
+  were applied.
+- The frontend production build passed.
+- A database snapshot smoke test confirmed that the AI query receives only
+  the selected organization's data.
+- The Ollama model itself was not tested because the Ollama application
+  and model were not installed in the environment during verification.
+
+RUN COMMANDS
+------------
+
+First install the Ollama Windows application if it is not installed. In
+PowerShell, run this once, then close and reopen the terminal:
+
+irm https://ollama.com/install.ps1 | iex
+
+BACKEND - Terminal 1:
+
+cd "C:\Users\Dell\OneDrive\Documents\VSCode\CSE327\Merge\AI_powered_Business_OS\backend"
+.\.venv\Scripts\python.exe manage.py runserver
+
+FRONTEND - Terminal 2:
+
+cd "C:\Users\Dell\OneDrive\Documents\VSCode\CSE327\Merge\AI_powered_Business_OS\frontend"
+npm run dev
+
+OLLAMA - download the model once:
+
+ollama pull qwen3.5:4b
+
+If Ollama is not already running as a Windows app/service, start it in a
+separate terminal:
+
+ollama serve
+
+Then open http://localhost:5173/register, create an account, and use the
+AI Analyst page from the navigation.

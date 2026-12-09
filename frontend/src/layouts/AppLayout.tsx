@@ -1,11 +1,13 @@
-import { Boxes, LayoutGrid, Menu, Package, Users, X } from "lucide-react";
+import { Boxes, Bot, LayoutGrid, Menu, Package, Users, X } from "lucide-react";
 import { useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
+import SignOut from "../components/SignOut";
 
 const NAV = [
   { to: "/dashboard", label: "Overview", icon: LayoutGrid },
   { to: "/products", label: "Products & Categories", icon: Package },
   { to: "/inventory", label: "Inventory Ledger", icon: Boxes },
+  { to: "/ai-analyst", label: "AI Analyst", icon: Bot },
   { to: "/customers", label: "Customers CRM", icon: Users },
 ];
 
@@ -54,6 +56,9 @@ export default function AppLayout() {
             </NavLink>
           ))}
         </nav>
+        <div className="mt-6 border-t border-gray-100 pt-4">
+          <SignOut />
+        </div>
       </aside>
 
       <main className="min-w-0 flex-1 space-y-6 p-4 sm:p-6 md:p-8">

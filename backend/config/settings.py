@@ -64,6 +64,7 @@ INSTALLED_APPS = [
     "users",
     "inventory",
     "catalog",
+    "analytics",
 ]
 
 MIDDLEWARE = [

@@ -43,18 +43,19 @@ Three rules the backend enforces that the frontend can never override:
 2. Set `DJANGO_SECRET_KEY` and `DJANGO_ALLOWED_HOSTS` for deployment. `DJANGO_DEBUG` defaults to `true` for local development; production startup requires both values and should set `DJANGO_DEBUG=false`. Behind a trusted HTTPS proxy, also set `DJANGO_USE_X_FORWARDED_PROTO=true`; customize `DJANGO_CSRF_TRUSTED_ORIGINS` and `CORS_ALLOWED_ORIGINS` for the deployed frontend.
 3. Run `python manage.py migrate` to create/update the database schema. This repository's checked-in SQLite database may contain existing data, so back it up before migrating it.
 4. For disposable demo data only, run `python manage.py seed_demo`. It creates a demo account (`shakib` / `shakib123`); never use that account in production.
-5. Start the API with `python manage.py runserver`. The API accepts Basic auth for local development and JWTs from `POST /api/auth/token/` (username/password); refresh with `POST /api/auth/token/refresh/`. The React client sends an access token stored as `access_token` in local storage.
+5. Start the API with `python manage.py runserver`. Register at `POST /api/users/register/` and sign in with email/password at `POST /api/auth/token/`; refresh with `POST /api/auth/token/refresh/`. The React client sends the access token stored as `access_token` in local storage.
 6. Run `python manage.py check`, `python manage.py makemigrations --check --dry-run`, and `python manage.py test`.
+7. The AI Analyst also needs Ollama running locally with the configured model (`qwen3.5:4b`): install Ollama, run `ollama pull qwen3.5:4b`, and keep the Ollama service running while using the chat.
 
 ### Frontend
 1. `cd frontend && npm install`
-2. Copy `.env.example` to `.env.local` and set `VITE_DEV_BASIC_AUTH=username:password` for local testing only. The API also accepts `Authorization: Bearer <access_token>` from the JWT endpoint.
-3. In one terminal, run `cd backend && python manage.py runserver`; in another, run `cd frontend && npm run dev`. Open http://localhost:5173/products. Vite proxies `/api` to Django, so no CORS problems in dev.
+2. Copy `.env.example` to `.env.local` only if you need the optional local Basic-auth fallback; normal UI use signs in through the login page and JWT.
+3. In one terminal, run `cd backend && python manage.py runserver`; in another, run `cd frontend && npm run dev`. Open http://localhost:5173/register to create an account, then use the Products, Inventory, and AI Analyst pages. Vite proxies `/api` to Django, so no CORS problems in dev.
 
 ## 3. What was verified, and what was not
 
 Verified:
-- Backend tests cover catalog behavior, tenant isolation, inventory adjustments and ledger consistency, and JWT authentication.
+- Backend tests cover catalog behavior, tenant isolation, inventory adjustments and ledger consistency, email-based JWT authentication, account registration, and the AI chat API.
 - A live HTTP check with curl (Basic auth) created and listed a product.
 - `npm run build` (TypeScript strict + Vite production build) succeeds.
 

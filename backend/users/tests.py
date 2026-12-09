@@ -20,7 +20,7 @@ class JwtAuthenticationTests(APITestCase):
     def test_access_token_authenticates_api_requests(self):
         token_response = self.client.post(
             "/api/auth/token/",
-            {"username": "api-user", "password": "test-password"},
+            {"email": "api@example.com", "password": "test-password"},
             format="json",
         )
 
@@ -42,3 +42,51 @@ class JwtAuthenticationTests(APITestCase):
         )
         self.assertEqual(refresh_response.status_code, 200, refresh_response.data)
         self.assertIn("access", refresh_response.data)
+
+    def test_owner_registration_creates_a_workspace_and_main_branch(self):
+        response = self.client.post(
+            "/api/users/register/",
+            {
+                "first_name": "New",
+                "last_name": "Owner",
+                "email": "new-owner@example.com",
+                "password": "new-password",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201, response.data)
+        user = User.objects.get(email="new-owner@example.com")
+        self.assertTrue(user.check_password("new-password"))
+        employee = Employee.objects.get(user=user)
+        self.assertEqual(employee.organization.email, user.email)
+        self.assertTrue(employee.organization.branches.filter(is_main_branch=True).exists())
+
+    def test_registration_rejects_duplicate_email_case_insensitively(self):
+        response = self.client.post(
+            "/api/users/register/",
+            {
+                "email": "API@example.com",
+                "password": "new-password",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("already exists", response.data["detail"])
+
+    def test_current_owner_returns_the_authenticated_users_workspace(self):
+        token_response = self.client.post(
+            "/api/auth/token/",
+            {"email": "api@example.com", "password": "test-password"},
+            format="json",
+        )
+        self.client.credentials(
+            HTTP_AUTHORIZATION=f"Bearer {token_response.data['access']}"
+        )
+
+        response = self.client.get("/api/users/me/")
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(response.data["email"], self.user.email)
+        self.assertEqual(response.data["organization_name"], "Wavespace")

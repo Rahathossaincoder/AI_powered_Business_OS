@@ -1,22 +1,31 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import AppLayout from "./layouts/AppLayout";
+import AIAnalyst from "./pages/analytics/AIAnalyst";
+import Login from "./pages/auth/Login";
+import Register from "./pages/auth/Register";
 import InventoryPage from "./pages/InventoryPage";
 import ProductDetailPage from "./pages/ProductDetailPage";
 import ProductFormPage from "./pages/ProductFormPage";
 import ProductsPage from "./pages/ProductsPage";
+import ProtectedRoute from "./components/ProtectedRoute";
 
 
 export default function App() {
   return (
     <Routes>
-      <Route element={<AppLayout />}>
-        <Route path="/" element={<Navigate to="/products" replace />} />
-        <Route path="/products" element={<ProductsPage />} />
-        <Route path="/products/new" element={<ProductFormPage />} />
-        <Route path="/products/:id" element={<ProductDetailPage />} />
-        <Route path="/products/:id/edit" element={<ProductFormPage />} />
-        <Route path="*" element={<p className="p-8 text-sm text-gray-500">Page not found.</p>} />
-        <Route path="/inventory" element={<InventoryPage />} />
+      <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
+      <Route element={<ProtectedRoute />}>
+        <Route element={<AppLayout />}>
+          <Route path="/" element={<Navigate to="/products" replace />} />
+          <Route path="/products" element={<ProductsPage />} />
+          <Route path="/products/new" element={<ProductFormPage />} />
+          <Route path="/products/:id" element={<ProductDetailPage />} />
+          <Route path="/products/:id/edit" element={<ProductFormPage />} />
+          <Route path="/inventory" element={<InventoryPage />} />
+          <Route path="/ai-analyst" element={<AIAnalyst />} />
+          <Route path="*" element={<p className="p-8 text-sm text-gray-500">Page not found.</p>} />
+        </Route>
       </Route>
     </Routes>
   );
