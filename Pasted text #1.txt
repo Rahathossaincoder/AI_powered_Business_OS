@@ -1,0 +1,243 @@
+Search for `listInventory\(|\.then\(|setData|useEffect\(|<InventoryTable|onHistory|onAdju...`
+
+Search for `getInventorySummary|listBranches|useEffect\(|<BranchCards|<StockTab|<LedgerTa...`
+
+Search for `export function listInventory|export const getInventorySummary|export const c...`
+
+Search for `fetch\(|response\.json|response\.ok|return body|authHeaders`
+
+Search for `class InventoryViewSet|def base_queryset|def get_queryset|def perform_create|...`
+
+Search for `def apply_stock_change|def create_inventory_record|check_change|InventoryTran...`
+
+Search for `class InventorySerializer|class AdjustmentSerializer|class TransactionSeriali...`
+
+Search for `class Inventory\(|class InventoryTransaction|db_table|quantity =|transaction_...`
+
+Search for `router.register|path\("api/|include\("inventory.urls"|proxy:`
+
+Search for `listProducts\(|setData|<ProductFiltersBar|<ProductTable|<ProductGrid|<Paginat...`
+
+Search for `export default function InventoryTable|items.map|<td|formatNumber|formatMoney...`
+
+Search for `export function listInventory|URLSearchParams|return request|export const get...`
+
+Search for `def base_queryset|Inventory.objects.filter|annotate\(|inventory_value|stock_s...`
+
+Search for `listInventory\(|setData\(|InventoryTable|onClick=|onChange=|<Pagination|filte...`
+
+Search for `<select|aria-label|onChange=|listTransactions|setData|<TransactionsTable`
+
+Search for `items\.map|<tr|product_name|branch_code|quantity|stock_status|onHistory|onAdjust`
+
+Search for `router.register|path\("api/|DATABASES|NAME.*db.sqlite3|class Inventory|class ...`
+
+Search for `function submit|createInventory\(|onCreated\(|<select id="add-branch"|<select...`
+
+Search for `function submit|adjustStock\(|onDone\(|onClick|<select id="adj-type"|quantity...`
+
+Search for `onCreated=|onDone=|refresh\(|<AddInventoryModal|<AdjustStockModal|setAddOpen|...`
+
+Search for `listInventory|listTransactions|/inventory/|inventory-transactions|adjust/|met...`
+
+Search for `export default function App|Route path="/inventory"|Route path="/products"|to...`
+
+Search for `setData|listTransactions|<TransactionsTable|<Pagination|change\(`
+
+Search for `def perform_create|create_inventory_record|serializer = AdjustmentSerializer|...`
+
+# How the API connects the frontend and backend
+
+The browser does **not** connect to SQLite directly. The frontend sends an HTTP request to Django; Django reads or updates the database, then sends a JSON response back. React stores that response in state and renders the page again.
+
+The shared request code for both Products and Inventory is `client.ts`:
+
+```ts
+export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const response = await fetch(`/api${path}`, {
+    ...options,
+    headers: { "Content-Type": "application/json", ...authHeaders(), ...options.headers },
+  });
+
+  if (response.status === 204) return undefined as T;
+
+  const body = await response.json().catch(() => null);
+  if (!response.ok) {
+    // Turn an unsuccessful HTTP response into an error for the page to handle.
+  }
+  return body as T;
+}
+```
+
+`fetch()` sends the request and waits for the server. Because no method is specified for list requests, the browser uses **GET** by default. `response.json()` reads the server’s JSON body and turns it into a JavaScript object. The helper named `request` then returns that object to whichever page called it.
+
+> **About `.get()`:** In Django code, `request.query_params.get("branch")` reads a URL parameter. That is different from the HTTP **GET** method used to ask the backend for data.
+
+---
+
+# 1. Product catalog
+
+## A. Open the Products page
+
+The menu item is configured as a link to `/products` in `AppLayout.tsx`. `App.tsx` connects that URL to the page:
+
+```tsx
+<Route path="/products" element={<ProductsPage />} />
+```
+
+## B. The page requests the product list
+
+`ProductsPage.tsx` calls the product API when the page loads or its filters/page number change:
+
+```tsx
+listProducts(debouncedFilters, page)
+  .then((result) => !ignore && setData(result))
+  .catch((e: Error) => !ignore && setError(e.message));
+```
+
+The `.then(...)` runs when the request succeeds. `setData(result)` saves the response in React state. React then re-renders the page with the new data.
+
+## C. The frontend builds a URL with the selected filters
+
+`listProducts` adds the page, sorting, and filter values to the request:
+
+```ts
+const params = new URLSearchParams({
+  page: String(page),
+  page_size: String(PAGE_SIZE),
+  ordering: filters.ordering,
+});
+
+if (filters.search) params.set("search", filters.search);
+if (filters.category) params.set("category", filters.category);
+
+return request(`/products/?${params}`);
+```
+
+For example:
+
+```text
+/api/products/?page=1&page_size=10&ordering=-created_at&search=router
+```
+
+The search field and filter dropdowns are in `ProductFiltersBar.tsx`. Their `onChange` handlers update the filter state. Search waits briefly before requesting again, using `useDebounce.ts`.
+
+## D. Django receives the request and reads the database
+
+During development, Vite forwards requests beginning with `/api` to Django, as configured in `vite.config.ts`. Django routes API requests through `config/urls.py` and the catalog router in `catalog/urls.py`.
+
+The product endpoint is handled by `ProductViewSet` in `catalog/views.py`. Its queryset starts from the signed-in user’s organization’s products and applies the requested filters. Django’s search and sorting filters are also configured in that view.
+
+The database is SQLite, configured in `settings.py`. The product and category table structures are defined in `catalog/models.py`. Django uses these model classes and its ORM to query the database.
+
+## E. Django turns products into JSON; React displays them
+
+`ProductSerializer` defines fields sent to the frontend, including the category name and calculated stock fields.
+
+After `request()` receives and parses the response, the `.then(...)` in the page saves it with `setData`. The page passes the results to the table:
+
+```tsx
+<ProductTable products={data.results} onDeactivate={setTarget} />
+```
+
+That line is in `ProductsPage.tsx`. `ProductTable.tsx` loops over the products and renders table rows:
+
+```tsx
+{products.map((p) => (
+  <tr key={p.id}>
+    <td>
+      <Link to={`/products/${p.id}`}>{p.name}</Link>
+    </td>
+    <td>{p.sku}</td>
+    <td>{p.category_name}</td>
+  </tr>
+))}
+```
+
+React does **not** manually insert text into the page using `innerHTML`. The component returns JSX; React uses the current state to update the visible page.
+
+Clicking a product name navigates to `/products/<id>`. `App.tsx` routes that address to the detail page, which fetches the individual product.
+
+## F. Search, sorting, and pagination
+
+When a filter changes, `ProductsPage` updates its state and resets the page number. It then calls `listProducts` again. Django applies the incoming filters in `ProductViewSet` in `catalog/views.py`. The new response replaces the old state, and React redraws the table or grid.
+
+The pagination control is connected to `setPage` in `ProductsPage.tsx`. Selecting another page changes the state, triggering a new request with that page number.
+
+---
+
+# 2. Inventory
+
+## A. Open the Inventory page and load its summaries
+
+The Inventory menu links to `/inventory` in `AppLayout.tsx`, and `App.tsx` maps that URL to `InventoryPage`.
+
+When it opens, `InventoryPage.tsx` requests the branch list and inventory summary:
+
+```tsx
+listBranches().then(setBranches);
+getInventorySummary().then(setSummary);
+```
+
+The service functions are in `inventory.ts`. The page saves the responses in state and passes them to UI components such as the branch cards.
+
+## B. Load the stock table
+
+The stock tab is `StockTab.tsx`. It requests inventory records and saves the response:
+
+```tsx
+listInventory(debounced, page)
+  .then((result) => !ignore && setData(result));
+```
+
+`listInventory` builds the request, including the page, branch, search, stock filter, and sorting:
+
+```ts
+const params = new URLSearchParams({
+  page: String(page),
+  page_size: String(pageSize),
+  ordering: filters.ordering,
+});
+
+if (filters.search) params.set("search", filters.search);
+if (filters.branch) params.set("branch", filters.branch);
+if (filters.stockStatus) params.set("stock_status", filters.stockStatus);
+
+return request(`/inventory/?${params}`);
+```
+
+As with products, this calls the shared `request()` function, which uses `fetch()` and parses the response using `response.json()`.
+
+## C. Django processes the inventory request
+
+The inventory routes are registered in `inventory/urls.py`, included by the main route file `config/urls.py`, and handled by `InventoryViewSet` in `inventory/views.py`.
+
+The view queries inventory records for the user’s organization, applies filters, and calculates display information such as stock status and inventory value. Inventory and ledger table structures are defined in `inventory/models.py`. `InventorySerializer` shapes inventory records for the API response.
+
+The browser receives JSON. `StockTab` stores it with `setData`, then gives its results to `InventoryTable.tsx`. That component loops over records and shows product name, branch, quantity, status, and value.
+
+## D. Search, filters, and the ledger
+
+The stock search and dropdowns are in `StockTab.tsx`. Changing them updates the filter state, which causes `listInventory` to run again. Pagination also changes state and requests a different page.
+
+The transaction ledger follows the same pattern. `LedgerTab.tsx` calls `listTransactions`, saves the response in state, and passes its results to a transaction table. Its API URL is built in `inventory.ts` and requests `/api/inventory-transactions/`.
+
+## E. What happens when you add or adjust stock
+
+These actions submit data, so they use **POST**, not the default GET.
+
+**Add a stock record:** The form in `AddInventoryModal.tsx` collects a branch, product, opening quantity, and reorder level. On submit, it calls `createInventory`. The service sends JSON using POST in `inventory.ts`.
+
+**Adjust stock:** The form in `AdjustStockModal.tsx` submits an inventory ID, transaction type, quantity change, and reason using `adjustStock`. That service also sends a POST request, to `/api/inventory/adjust/`, in `inventory.ts`.
+
+On the backend, the adjustment action in `inventory/views.py` validates the submitted data and calls `apply_stock_change`. The service in `inventory/services.py` updates the quantity and creates a ledger entry. The endpoint returns the updated inventory and transaction as JSON.
+
+When the form receives that successful response, it calls its completion callback. `InventoryPage.tsx` closes the modal, shows a success message, and refreshes the summary and stock list so the screen displays the updated quantity.
+
+## The flow in one line per section
+
+**Products:** click Products → `ProductsPage` → `listProducts` → `request`/`fetch` → Django `ProductViewSet` → SQLite → serializer returns JSON → `setData` → `ProductTable` renders rows.
+
+**Inventory:** click Inventory → `InventoryPage`/`StockTab` → `listInventory` → `request`/`fetch` → Django `InventoryViewSet` → SQLite → serializer returns JSON → `setData` → `InventoryTable` renders stock rows.
+
+**Stock adjustment:** submit form → `adjustStock` sends POST JSON → Django validates and updates stock plus ledger → JSON response returns → page refreshes its data → React displays the new stock.
