@@ -121,7 +121,7 @@ After user clicks:
         it calls:
                 const handleSubmit = async (e) => {
                         await login(email.trim(), password);
-        AuthProvider.jsx:
+        authcontext.jsx:
                         const login = async (email, password) => {
         const owner = await loginRequest(email, password);
         setUser(owner);
@@ -152,5 +152,32 @@ Then code verifies the logged-in user:
         return await getCurrentOwner();
         this sends const { data } = await api.get("users/me/");
 AuthProvider.jsx: setUser(owner); -- Save the authenticated user in React
+----------------------------------------------------------------------------------
+voice works:
+
+//in pages/analytics:
+1. Microphone input (Speech-to-Text)
+Lines 139–181
+- startVoiceInput() starts microphone listening.
+- SpeechRecognition captures your voice.
+- onresult converts speech into text.
+- setInput(transcript) puts the recognized text into the input.
+- submitMessage(transcript) automatically sends it to the backend.
+2. Spoken AI replies (Text-to-Speech)
+Lines 184–188 and 214–218
+- toggleVoiceReplies() enables/disables voice replies.
+- SpeechSynthesisUtterance() converts AI response text into speech.
+- speechSynthesis.speak() speaks the response.
+3. Updated assistant text (Chat UI)
+Lines 220–230
+- setMessages() updates the conversation.
+- result.message.content contains the AI's response from Django.
+- AiMessage displays that response on the screen.
+In short:
+Feature	Technology
+Microphone input	Web Speech API – SpeechRecognition
+Spoken replies	Web Speech API – SpeechSynthesis
+
+submitMessage(transcript) (line 148)
 
 

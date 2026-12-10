@@ -35,8 +35,8 @@ const INITIAL_MESSAGES = [
   {
     id: "init-1",
     role: "ai",
-    content: "AI Read-Only Chatbot Ready",
-    subText: "Select any backend read tool above or type a command to query live branch analytics.",
+    content: "AI Business Assistant Ready",
+    subText: "Ask about your business, add products, or request a product deactivation. Removal requires explicit confirmation.",
   },
 ];
 
@@ -104,8 +104,15 @@ function AIAnalyst() {
   const [messages, setMessages]   = useState(INITIAL_MESSAGES);
   const [input, setInput]         = useState("");
   const [loading, setLoading]     = useState(false);
+  const [listening, setListening] = useState(false);
+  const [voiceError, setVoiceError] = useState("");
   const promptInputRef            = useRef(null);
   const chatBoxRef                = useRef(null);
+  const recognitionRef            = useRef(null);
+
+  const speechRecognitionSupported =
+    typeof window !== "undefined" &&
+    Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
 
   // Auto-scroll to bottom whenever messages change
   useEffect(() => {
@@ -113,6 +120,55 @@ function AIAnalyst() {
       chatBoxRef.current.scrollTop = chatBoxRef.current.scrollHeight;
     }
   }, [messages]);
+
+  useEffect(() => () => {
+    recognitionRef.current?.stop();
+  }, []);
+
+  const startVoiceInput = () => {
+    if (loading || listening) return;
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Recognition) {
+      setVoiceError("Voice input is not supported in this browser.");
+      return;
+    }
+
+    const recognition = new Recognition();
+    recognition.lang = navigator.language || "en-US";
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.onstart = () => {
+      setListening(true);
+      setVoiceError("");
+    };
+    recognition.onresult = (event) => {
+      const transcript = event.results?.[0]?.[0]?.transcript?.trim();
+      if (transcript) {
+        setInput(transcript);
+        submitMessage(transcript);
+      }
+    };
+    recognition.onerror = (event) => {
+      setVoiceError(
+        event.error === "not-allowed"
+          ? "Microphone permission was denied."
+          : `Voice input failed: ${event.error}.`
+      );
+    };
+    recognition.onend = () => {
+      setListening(false);
+      recognitionRef.current = null;
+    };
+    recognitionRef.current = recognition;
+
+    try {
+      recognition.start();
+    } catch {
+      recognitionRef.current = null;
+      setListening(false);
+      setVoiceError("Unable to start voice input. Please try again.");
+    }
+  };
 
   // ── Execute a read tool (pre-fills input and submits) ─────────────────────
   const executeTool = (toolName) => {
@@ -197,7 +253,7 @@ function AIAnalyst() {
             Answer Engine Insights
           </h1>
           <p className="text-xs text-gray-500 mt-0.5">
-            Read-Only Business Intelligence Chatbot. Controlled read tools execute tenant-scoped queries.
+            Tenant-scoped analytics and controlled product updates. Product removal requires explicit confirmation.
           </p>
         </div>
 
@@ -355,25 +411,51 @@ function AIAnalyst() {
           </div>
 
           {/* ── PROMPT INPUT FORM ────────────────────────────────────────── */}
-          <form id="chat-form" onSubmit={handleChatSubmit} className="flex gap-2">
-            <input
-              ref={promptInputRef}
-              id="prompt-input"
-              type="text"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="Type prompt or /run tool_name()..."
-              className="flex-1 px-4 py-2 bg-white border border-gray-200 rounded-xl text-xs focus:outline-none focus:border-indigo-600"
-            />
-            <button
-              id="submit-prompt-btn"
-              type="submit"
-              disabled={loading || !input.trim()}
-              className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl text-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              Submit
-            </button>
-          </form>
+          <div>
+            <form id="chat-form" onSubmit={handleChatSubmit} className="flex gap-2">
+              <input
+                ref={promptInputRef}
+                id="prompt-input"
+                type="text"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="Type prompt or /run tool_name()..."
+                className="flex-1 px-4 py-2 bg-white border border-gray-200 rounded-xl text-xs focus:outline-none focus:border-indigo-600"
+              />
+              <button
+                id="voice-input-btn"
+                type="button"
+                onClick={startVoiceInput}
+                disabled={loading || listening || !speechRecognitionSupported}
+                aria-label={listening ? "Listening for voice prompt" : "Start voice input"}
+                title={
+                  speechRecognitionSupported
+                    ? "Speak a prompt; it will be submitted automatically"
+                    : "Voice input is not supported in this browser"
+                }
+                className={`px-3 py-2 border rounded-xl text-xs font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+                  listening
+                    ? "bg-rose-50 border-rose-300 text-rose-700"
+                    : "bg-white border-gray-200 text-gray-700 hover:bg-gray-50"
+                }`}
+              >
+                {listening ? "Listening…" : "🎤"}
+              </button>
+              <button
+                id="submit-prompt-btn"
+                type="submit"
+                disabled={loading || !input.trim()}
+                className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl text-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                Submit
+              </button>
+            </form>
+            {voiceError && (
+              <p role="status" className="mt-2 text-xs text-rose-600">
+                {voiceError}
+              </p>
+            )}
+          </div>
         </div>
 
       </div>

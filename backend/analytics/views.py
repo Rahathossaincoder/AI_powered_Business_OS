@@ -46,7 +46,11 @@ class AnalyticsChatView(APIView):
         organization_id = ensure_user_workspace(request.user)
 
         try:
-            answer = query_database_assistant(message, organization_id=organization_id)
+            answer = query_database_assistant(
+                message,
+                organization_id=organization_id,
+                branch_id=request.data.get("branch_id"),
+            )
         except ValueError as error:
             return Response(
                 {"detail": str(error)},

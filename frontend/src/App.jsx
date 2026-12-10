@@ -7,6 +7,8 @@ import Login from "./pages/auth/Login";
 import Register from "./pages/auth/Register";
 import Products from "./pages/catalog/Products";
 import Inventory from "./pages/inventory/Inventory";
+import AuditLogs from "./pages/audit/AuditLogs";
+import Dashboard from "./pages/dashboard/Dashboard";
 
 function App() {
   return (
@@ -17,13 +19,15 @@ function App() {
           <Route path="/register" element={<Register />} />
           <Route element={<ProtectedRoute />}>
             <Route element={<DashboardLayout />}>
-              <Route path="/" element={<AIAnalyst />} />
+              <Route path="/" element={<Dashboard />} />
+              <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/ai-analyst" element={<AIAnalyst />} />
               <Route path="/catalog" element={<Products />} />
               <Route path="/inventory" element={<Inventory />} />
+              <Route path="/audit-logs" element={<AuditLogs />} />
             </Route>
           </Route>
-          <Route path="*" element={<Navigate to="/ai-analyst" replace />} />
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>

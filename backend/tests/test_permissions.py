@@ -209,6 +209,7 @@ class AccountRegisterAndIsolationTests(TestCase):
             mock_ai.assert_called_once_with(
                 'how much inventory do I have?',
                 organization_id=get_user_primary_organization_id(user_a),
+                branch_id=None,
             )
 
         # 4) CurrentOwnerView returns the user's own profile & workspace
