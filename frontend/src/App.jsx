@@ -9,6 +9,9 @@ import Products from "./pages/catalog/Products";
 import Inventory from "./pages/inventory/Inventory";
 import AuditLogs from "./pages/audit/AuditLogs";
 import Dashboard from "./pages/dashboard/Dashboard";
+import Customers from "./pages/customers/Customers";
+import Orders from "./pages/orders/Orders";
+import Invoices from "./pages/billing/Invoices";
 
 function App() {
   return (
@@ -24,6 +27,9 @@ function App() {
               <Route path="/ai-analyst" element={<AIAnalyst />} />
               <Route path="/catalog" element={<Products />} />
               <Route path="/inventory" element={<Inventory />} />
+              <Route path="/customers" element={<Customers />} />
+              <Route path="/orders" element={<Orders />} />
+              <Route path="/billing" element={<Invoices />} />
               <Route path="/audit-logs" element={<AuditLogs />} />
             </Route>
           </Route>
