@@ -27,10 +27,10 @@ function App() {
               <Route path="/ai-analyst" element={<AIAnalyst />} />
               <Route path="/catalog" element={<Products />} />
               <Route path="/inventory" element={<Inventory />} />
+              <Route path="/audit-logs" element={<AuditLogs />} />
               <Route path="/customers" element={<Customers />} />
               <Route path="/orders" element={<Orders />} />
               <Route path="/billing" element={<Invoices />} />
-              <Route path="/audit-logs" element={<AuditLogs />} />
             </Route>
           </Route>
           <Route path="*" element={<Navigate to="/dashboard" replace />} />

@@ -12,8 +12,8 @@ export function createOrder(payload) {
   return api.post("orders/orders/", payload);
 }
 
-export function completeOrder(id, payment_method) {
-  return api.post(`orders/orders/${id}/complete/`, { payment_method });
+export function completeOrder(id, paymentMethod) {
+  return api.post(`orders/orders/${id}/complete/`, { payment_method: paymentMethod });
 }
 
 export function cancelOrder(id) {
