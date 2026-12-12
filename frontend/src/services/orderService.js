@@ -19,3 +19,7 @@ export function completeOrder(id, paymentMethod) {
 export function cancelOrder(id) {
   return api.post(`orders/orders/${id}/cancel/`);
 }
+
+export function downloadReceiptPdf(id) {
+  return api.get(`orders/orders/${id}/receipt-pdf/`, { responseType: "blob" });
+}

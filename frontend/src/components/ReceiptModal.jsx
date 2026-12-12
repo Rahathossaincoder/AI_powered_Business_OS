@@ -1,7 +1,18 @@
 import { ModalShell, StatusBadge, formatDate, formatMoney } from "./ui";
-import { paymentMethodLabel, printDocument } from "./printDocument";
+import { downloadReceiptPdf } from "../services/orderService";
+import { paymentMethodLabel, printDocument, saveBlob } from "./printDocument";
 
 function ReceiptModal({ order, onClose }) {
+  // The PDF is made on the server. If that fails, fall back to the browser print window.
+  const downloadPdf = async () => {
+    try {
+      const response = await downloadReceiptPdf(order.id);
+      saveBlob(response.data, `${order.receipt_number || order.order_number}.pdf`);
+    } catch {
+      print();
+    }
+  };
+
   const print = () =>
     printDocument({
       kind: "Official Receipt",
@@ -75,8 +86,11 @@ function ReceiptModal({ order, onClose }) {
           <button type="button" onClick={onClose} className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
             Close
           </button>
-          <button type="button" onClick={print} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
+          <button type="button" onClick={print} className="rounded-lg border border-indigo-200 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50">
             Print receipt
+          </button>
+          <button type="button" onClick={downloadPdf} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
+            Download PDF
           </button>
         </div>
       </div>

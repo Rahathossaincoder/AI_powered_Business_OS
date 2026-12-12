@@ -23,3 +23,7 @@ export function savePaymentMethod(card) {
 export function removeBackupPaymentMethod() {
   return api.delete("billing/subscription/payment-method/backup/");
 }
+
+export function downloadInvoicePdf(id) {
+  return api.get(`billing/invoices/${id}/pdf/`, { responseType: "blob" });
+}

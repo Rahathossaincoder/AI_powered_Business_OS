@@ -10,6 +10,7 @@ from catalog.pagination import StandardPagination
 from catalog.tenant import OrganizationScopedMixin
 
 from .models import Invoice, Payment, Receipt
+from .pdf import pdf_response
 from .serializers import InvoiceSerializer, PaymentSerializer, ReceiptSerializer
 
 
@@ -38,6 +39,11 @@ class InvoiceViewSet(OrganizationScopedMixin, viewsets.ReadOnlyModelViewSet):
         if status:
             qs = qs.filter(status=status.upper())
         return qs
+
+    @action(detail=True, methods=["get"])
+    def pdf(self, request, pk=None):
+        """Download this invoice as a PDF file (made on the server)."""
+        return pdf_response(self.get_object(), "invoice")
 
     @action(detail=False, methods=["get"])
     def summary(self, request):

@@ -1,10 +1,12 @@
 from django.db.models import Count, DecimalField, Q, Sum, Value
 from django.db.models.functions import Coalesce
 from rest_framework import status, viewsets
+from django.http import Http404
 from rest_framework.decorators import action
 from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.response import Response
 
+from billing.pdf import pdf_response
 from catalog.pagination import StandardPagination
 from catalog.tenant import OrganizationScopedMixin
 
@@ -72,6 +74,15 @@ class OrderViewSet(OrganizationScopedMixin, viewsets.ModelViewSet):
     def cancel(self, request, pk=None):
         order = cancel_order(order=self.get_object(), user=request.user)
         return Response(OrderSerializer(self.get_queryset().get(pk=order.pk)).data)
+
+    @action(detail=True, methods=["get"], url_path="receipt-pdf")
+    def receipt_pdf(self, request, pk=None):
+        """Download the receipt of a paid order as a PDF file (made on the server)."""
+        order = self.get_object()
+        invoice = getattr(order, "invoice", None)
+        if invoice is None or not hasattr(invoice, "receipt"):
+            raise Http404("This order has no receipt yet. Receipts exist only for paid orders.")
+        return pdf_response(invoice, "receipt")
 
     @action(detail=False, methods=["get"])
     def summary(self, request):

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import SubscriptionSection from "../../components/SubscriptionSection";
-import { printDocument } from "../../components/printDocument";
-import { getInvoiceSummary, getInvoices } from "../../services/billingService";
+import { printDocument, saveBlob } from "../../components/printDocument";
+import { downloadInvoicePdf, getInvoiceSummary, getInvoices } from "../../services/billingService";
 import {
   ErrorBanner,
   Pager,
@@ -59,7 +59,17 @@ function Invoices() {
     };
   }, [page, search, status, requestKey]);
 
-  const downloadPdf = (invoice) =>
+  // The PDF is made on the server. If that fails, fall back to the browser print window.
+  const downloadPdf = async (invoice) => {
+    try {
+      const response = await downloadInvoicePdf(invoice.id);
+      saveBlob(response.data, `${invoice.invoice_number}.pdf`);
+    } catch {
+      printInvoice(invoice);
+    }
+  };
+
+  const printInvoice = (invoice) =>
     printDocument({
       kind: "Invoice",
       number: invoice.invoice_number,
@@ -170,7 +180,10 @@ function Invoices() {
                     <td className="px-4 py-3 text-right font-semibold text-gray-900">{formatMoney(invoice.total_amount)}</td>
                     <td className="px-4 py-3 text-right">
                       <button type="button" onClick={() => downloadPdf(invoice)} className="font-medium text-indigo-600 hover:text-indigo-800">
-                        Download
+                        Download PDF
+                      </button>
+                      <button type="button" onClick={() => printInvoice(invoice)} className="ml-3 font-medium text-gray-500 hover:text-gray-700">
+                        Print
                       </button>
                     </td>
                   </tr>
