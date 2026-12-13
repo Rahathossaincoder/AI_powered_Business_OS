@@ -100,19 +100,22 @@ function UserMessage({ content }) {
 
 // ─── Main Component ──────────────────────────────────────────────────────────
 function AIAnalyst() {
-  const [branch, setBranch]       = useState("ALL");
-  const [messages, setMessages]   = useState(INITIAL_MESSAGES);
-  const [input, setInput]         = useState("");
-  const [loading, setLoading]     = useState(false);
-  const [listening, setListening] = useState(false);
+  const [branch, setBranch]         = useState("ALL");
+  const [messages, setMessages]     = useState(INITIAL_MESSAGES);
+  const [input, setInput]           = useState("");
+  const [loading, setLoading]       = useState(false);
+  const [listening, setListening]   = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
   const [voiceError, setVoiceError] = useState("");
-  const promptInputRef            = useRef(null);
-  const chatBoxRef                = useRef(null);
-  const recognitionRef            = useRef(null);
+  const promptInputRef              = useRef(null);
+  const chatBoxRef                  = useRef(null);
+  const mediaRecorderRef            = useRef(null);
+  const mediaStreamRef              = useRef(null);
+  const audioChunksRef              = useRef([]);
 
-  const speechRecognitionSupported =
+  const voiceRecordingSupported =
     typeof window !== "undefined" &&
-    Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
+    Boolean(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
 
   // Auto-scroll to bottom whenever messages change
   useEffect(() => {
@@ -122,51 +125,106 @@ function AIAnalyst() {
   }, [messages]);
 
   useEffect(() => () => {
-    recognitionRef.current?.stop();
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+      mediaRecorderRef.current.stop();
+    }
+    mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
   }, []);
 
-  const startVoiceInput = () => {
-    if (loading || listening) return;
-    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!Recognition) {
-      setVoiceError("Voice input is not supported in this browser.");
+  const stopRecordingTracks = () => {
+    mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
+    mediaStreamRef.current = null;
+  };
+
+  const toggleVoiceInput = async () => {
+    if (loading || transcribing) return;
+
+    if (listening && mediaRecorderRef.current) {
+      mediaRecorderRef.current.stop();
       return;
     }
 
-    const recognition = new Recognition();
-    recognition.lang = navigator.language || "en-US";
-    recognition.continuous = false;
-    recognition.interimResults = false;
-    recognition.onstart = () => {
-      setListening(true);
-      setVoiceError("");
-    };
-    recognition.onresult = (event) => {
-      const transcript = event.results?.[0]?.[0]?.transcript?.trim();
-      if (transcript) {
-        setInput(transcript);
-        submitMessage(transcript);
-      }
-    };
-    recognition.onerror = (event) => {
-      setVoiceError(
-        event.error === "not-allowed"
-          ? "Microphone permission was denied."
-          : `Voice input failed: ${event.error}.`
-      );
-    };
-    recognition.onend = () => {
-      setListening(false);
-      recognitionRef.current = null;
-    };
-    recognitionRef.current = recognition;
+    if (!voiceRecordingSupported) {
+      setVoiceError("Audio recording is not supported in this browser.");
+      return;
+    }
 
+    setVoiceError("");
     try {
-      recognition.start();
-    } catch {
-      recognitionRef.current = null;
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+      audioChunksRef.current = [];
+
+      const mimeType = MediaRecorder.isTypeSupported("audio/webm")
+        ? "audio/webm"
+        : "";
+      const recorder = mimeType
+        ? new MediaRecorder(stream, { mimeType })
+        : new MediaRecorder(stream);
+
+      recorder.ondataavailable = (event) => {
+        if (event.data && event.data.size > 0) {
+          audioChunksRef.current.push(event.data);
+        }
+      };
+
+      recorder.onerror = () => {
+        setVoiceError("Microphone recording error. Please try again.");
+        setListening(false);
+        stopRecordingTracks();
+      };
+
+      recorder.onstop = async () => {
+        setListening(false);
+        stopRecordingTracks();
+
+        const blobType = recorder.mimeType || "audio/webm";
+        const audioBlob = new Blob(audioChunksRef.current, { type: blobType });
+        audioChunksRef.current = [];
+
+        if (audioBlob.size === 0) {
+          setVoiceError("No audio was captured. Please try speaking again.");
+          return;
+        }
+
+        const ext = blobType.includes("mp4") ? "mp4" : "webm";
+        const formData = new FormData();
+        formData.append("audio", audioBlob, `voice.${ext}`);
+
+        setTranscribing(true);
+        try {
+          const { data } = await api.post("analytics/transcribe/", formData, {
+            headers: { "Content-Type": "multipart/form-data" },
+          });
+          const transcript = (data?.text || "").trim();
+          if (transcript) {
+            setInput(transcript);
+            submitMessage(transcript);
+          } else {
+            setVoiceError("Could not detect any speech. Please try again.");
+          }
+        } catch (error) {
+          const detail = error.response
+            ? error.response?.data?.detail ||
+              `Whisper transcription failed (HTTP ${error.response.status}).`
+            : "Cannot reach the Django backend on port 8000.";
+          setVoiceError(detail);
+        } finally {
+          setTranscribing(false);
+        }
+      };
+
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setListening(true);
+    } catch (error) {
+      stopRecordingTracks();
       setListening(false);
-      setVoiceError("Unable to start voice input. Please try again.");
+      if (error?.name === "NotAllowedError" || error?.name === "PermissionDeniedError") {
+        setVoiceError("Microphone permission was denied.");
+      } else {
+        setVoiceError("Unable to access microphone.");
+      }
     }
   };
 
@@ -425,21 +483,29 @@ function AIAnalyst() {
               <button
                 id="voice-input-btn"
                 type="button"
-                onClick={startVoiceInput}
-                disabled={loading || listening || !speechRecognitionSupported}
-                aria-label={listening ? "Listening for voice prompt" : "Start voice input"}
+                onClick={toggleVoiceInput}
+                disabled={loading || transcribing || !voiceRecordingSupported}
+                aria-label={
+                  listening
+                    ? "Stop recording"
+                    : transcribing
+                    ? "Transcribing audio"
+                    : "Start Whisper voice input"
+                }
                 title={
-                  speechRecognitionSupported
-                    ? "Speak a prompt; it will be submitted automatically"
-                    : "Voice input is not supported in this browser"
+                  voiceRecordingSupported
+                    ? listening
+                      ? "Click to stop and transcribe with Whisper AI"
+                      : "Click to record voice prompt (local Whisper AI)"
+                    : "Audio recording is not supported in this browser"
                 }
                 className={`px-3 py-2 border rounded-xl text-xs font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                   listening
-                    ? "bg-rose-50 border-rose-300 text-rose-700"
+                    ? "bg-rose-50 border-rose-300 text-rose-700 animate-pulse"
                     : "bg-white border-gray-200 text-gray-700 hover:bg-gray-50"
                 }`}
               >
-                {listening ? "Listening…" : "🎤"}
+                {listening ? "Stop ⏹" : transcribing ? "Transcribing…" : "🎤"}
               </button>
               <button
                 id="submit-prompt-btn"

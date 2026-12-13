@@ -179,5 +179,52 @@ Microphone input	Web Speech API – SpeechRecognition
 Spoken replies	Web Speech API – SpeechSynthesis
 
 submitMessage(transcript) (line 148)
+---------------------------------------------------------------------------------
+CONNECTING WHISPER AI (LOCAL VOICE-TO-TEXT):
+Step 1: pip install faster-whisper
+Step 2: Full Flow:
+        AIAnalyst.jsx (#voice-input-btn)
+                ↓
+        toggleVoiceInput() -> getUserMedia + MediaRecorder (.webm audio)
+                ↓
+        api.js (adds Authorization: Bearer <access_token>)
+                ↓
+        POST /api/analytics/transcribe/ (FormData audio)
+                ↓
+        analytics/urls.py -> AnalyticsTranscribeView in analytics/views.py
+                ↓
+        transcribe_audio() in analytics/ai/whisper_service.py
+                ↓
+        _decode_audio_to_float32() (PyAV 19 -> 16 kHz mono float32)
+                ↓
+        _get_model() -> WhisperModel("base", device="cpu", compute_type="int8")
+                ↓
+        Returns {"text": "..."}
+                ↓
+        AIAnalyst.jsx -> setInput(transcript) + submitMessage(transcript)
+                ↓
+        POST /api/analytics/chat/ -> Ollama qwen3.5:4b -> AI answer
 
+Step 3: Files Changed:
+        1. Frontend:
+           - frontend/src/pages/analytics/AIAnalyst.jsx (lines 103-237 & 481-504)
+             toggleVoiceInput() requests mic access, records via MediaRecorder,
+             uploads FormData (audio) to analytics/transcribe/, and calls
+             submitMessage(transcript). Renders #voice-input-btn
+             (🎤 -> Stop ⏹ -> Transcribing...) and voiceError.
+           - frontend/src/services/api.js
+             Automatically injects Authorization: Bearer <access_token>
+             header on the analytics/transcribe/ upload.
+
+        2. Backend (AI_powered_Business_OS/backend/ & backend/):
+           - analytics/ai/whisper_service.py
+             _get_model(): thread-safe lazy cache of WhisperModel("base", cpu, int8)
+             _decode_audio_to_float32(): PyAV 19 av.open + AudioResampler -> 16kHz mono float32
+             transcribe_audio(): saves temp file, decodes audio, runs Whisper, returns text
+           - analytics/views.py
+             AnalyticsTranscribeView (IsAuthenticatedAndActive, MultiPartParser, FormParser)
+             receives request.FILES["audio"] and returns {"text": ...}
+           - analytics/urls.py
+             Registers path('transcribe/', AnalyticsTranscribeView.as_view(), name='analytics-transcribe')
+---------------------------------------------------------------------------------
 
