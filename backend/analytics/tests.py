@@ -1,10 +1,19 @@
+from io import BytesIO
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+import wave
+
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
+from rest_framework.test import APIClient
 
 from catalog.models import Category, Product
 from core.models import Branch, Organization
 from inventory.models import Inventory, InventoryTransaction
+from users.models import User
 
 from .ai.ai_service import _add_product, _confirmed_removal_name, _remove_product
+from .ai.whisper_service import transcribe_audio
 
 
 class AssistantProductToolTests(TestCase):
@@ -140,3 +149,67 @@ class AssistantProductToolTests(TestCase):
             "Wireless Mouse",
         )
         self.assertIsNone(_confirmed_removal_name("remove Wireless Mouse"))
+
+
+class WhisperTranscriptionTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="voice@example.com",
+            password="voice-test-password",
+        )
+        self.client = APIClient()
+        self.client.force_authenticate(user=self.user)
+
+    def test_transcribe_audio_decodes_upload_and_returns_model_text(self):
+        audio_buffer = BytesIO()
+        with wave.open(audio_buffer, "wb") as audio_file:
+            audio_file.setnchannels(1)
+            audio_file.setsampwidth(2)
+            audio_file.setframerate(16000)
+            audio_file.writeframes(b"\x00\x00" * 1600)
+
+        model = Mock()
+        model.transcribe.return_value = (
+            [
+                SimpleNamespace(text=" Hello"),
+                SimpleNamespace(text=" world "),
+            ],
+            None,
+        )
+
+        with patch("analytics.ai.whisper_service._get_model", return_value=model):
+            transcript = transcribe_audio(
+                SimpleUploadedFile("voice.wav", audio_buffer.getvalue())
+            )
+
+        self.assertEqual(transcript, "Hello world")
+        model.transcribe.assert_called_once()
+
+    def test_transcribe_audio_rejects_malformed_upload(self):
+        with self.assertRaisesMessage(
+            ValueError,
+            "The uploaded file is not a supported audio recording.",
+        ):
+            transcribe_audio(SimpleUploadedFile("broken.webm", b"not audio"))
+
+    def test_transcribe_endpoint_requires_audio(self):
+        response = self.client.post(
+            "/api/analytics/transcribe/",
+            {},
+            format="multipart",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.data["detail"], "An 'audio' file is required.")
+
+    @patch("analytics.views.transcribe_audio", return_value="hello there")
+    def test_transcribe_endpoint_returns_transcribed_text(self, transcribe):
+        response = self.client.post(
+            "/api/analytics/transcribe/",
+            {"audio": SimpleUploadedFile("voice.webm", b"audio data")},
+            format="multipart",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, {"text": "hello there"})
+        transcribe.assert_called_once()

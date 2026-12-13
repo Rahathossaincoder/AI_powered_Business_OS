@@ -23,7 +23,7 @@ def _get_model() -> WhisperModel:
 
 
 def _decode_audio_to_float32(file_path: str) -> np.ndarray:
-    """Decode an audio file to a 16 kHz mono float32 NumPy array (PyAV 19 compatible)."""
+    """Decode audio to a 16 kHz mono float32 array."""
     resampler = av.audio.resampler.AudioResampler(
         format="fltp", layout="mono", rate=16000
     )
@@ -46,30 +46,28 @@ def transcribe_audio(uploaded_file) -> str:
     if uploaded_file is None:
         raise ValueError("An audio file is required.")
 
-    filename = getattr(uploaded_file, "name", "") or "recording.webm"
-    _, ext = os.path.splitext(filename)
-    suffix = ext if ext else ".webm"
-
-    temp_path = None
     try:
-        with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
-            for chunk in uploaded_file.chunks():
-                tmp.write(chunk)
-            temp_path = tmp.name
+        with tempfile.TemporaryDirectory(prefix="wavespace-audio-") as temp_dir:
+            file_path = os.path.join(temp_dir, "recording.audio")
+            with open(file_path, "wb") as audio_file:
+                for chunk in uploaded_file.chunks():
+                    audio_file.write(chunk)
 
-        audio = _decode_audio_to_float32(temp_path)
-        if audio.size == 0:
-            return ""
-
-        model = _get_model()
-        segments, _ = model.transcribe(audio, beam_size=1)
-        text = " ".join(segment.text.strip() for segment in segments).strip()
-        return text
-    except Exception as error:
-        raise RuntimeError(f"Whisper transcription failed: {error}") from error
-    finally:
-        if temp_path and os.path.exists(temp_path):
             try:
-                os.remove(temp_path)
-            except OSError:
-                pass
+                audio = _decode_audio_to_float32(file_path)
+            except av.error.FFmpegError as error:
+                raise ValueError(
+                    "The uploaded file is not a supported audio recording."
+                ) from error
+            except (IndexError, ValueError) as error:
+                raise ValueError(
+                    "The uploaded file does not contain a readable audio track."
+                ) from error
+
+            if audio.size == 0:
+                return ""
+
+            segments, _ = _get_model().transcribe(audio, beam_size=1)
+            return " ".join(segment.text.strip() for segment in segments).strip()
+    except OSError as error:
+        raise RuntimeError("Unable to process the uploaded audio file.") from error
