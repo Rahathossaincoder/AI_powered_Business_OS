@@ -65,7 +65,12 @@ INSTALLED_APPS = [
     "inventory",
     "catalog",
     "analytics",
+    "customers",
+    "orders",
+    "billing",
 ]
+
+SHARED_WORKSPACE_SLUG = os.environ.get("SHARED_WORKSPACE_SLUG", "wavespace")
 
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",

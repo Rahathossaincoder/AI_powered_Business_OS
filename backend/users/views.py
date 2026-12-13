@@ -1,7 +1,7 @@
-from django.core.exceptions import ValidationError
+from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
-from django.utils.text import slugify
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -12,22 +12,23 @@ from core.models import Branch, Organization
 from .models import Employee, User
 
 
-def _create_personal_workspace(user):
-    display_name = user.get_full_name().strip() or user.email.split("@")[0]
-    organization = Organization.objects.create(
-        name=f"{display_name}'s Workspace",
-        slug=slugify(f"{display_name}-{user.user_id}")[:150]
-        or f"workspace-{user.user_id}",
-        email=user.email,
-    )
-    Branch.objects.create(
+def _join_shared_workspace(user):
+    organization = Organization.objects.filter(
+        slug=settings.SHARED_WORKSPACE_SLUG
+    ).first()
+    if organization is None:
+        raise ImproperlyConfigured(
+            f'Configured shared workspace "{settings.SHARED_WORKSPACE_SLUG}" was not found.'
+        )
+    if not Branch.objects.filter(
         organization=organization,
-        code="BR-001",
-        name="Main Branch",
-        email=user.email,
+        is_active=True,
         is_main_branch=True,
-    )
-    Employee.objects.create(organization=organization, user=user)
+    ).exists():
+        raise ImproperlyConfigured(
+            f'Configured shared workspace "{organization.slug}" has no active main branch.'
+        )
+    Employee.objects.get_or_create(organization=organization, user=user)
     return organization
 
 
@@ -48,7 +49,7 @@ def ensure_user_workspace(user):
         )
         if employee:
             return employee.organization
-        return _create_personal_workspace(user)
+        return _join_shared_workspace(user)
 
 
 class OwnerRegisterView(APIView):
@@ -105,7 +106,7 @@ class OwnerRegisterView(APIView):
                 )
                 user.set_password(password)
                 user.save()
-                organization = _create_personal_workspace(user)
+                organization = _join_shared_workspace(user)
         except IntegrityError:
             return Response(
                 {"detail": "An account with this email already exists."},

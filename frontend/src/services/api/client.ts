@@ -18,9 +18,14 @@ function authHeaders(): Record<string, string> {
 }
 
 export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const isFormData = options.body instanceof FormData;
   const response = await fetch(`/api${path}`, {
     ...options,
-    headers: { "Content-Type": "application/json", ...authHeaders(), ...options.headers },
+    headers: {
+      ...(isFormData ? {} : { "Content-Type": "application/json" }),
+      ...authHeaders(),
+      ...options.headers,
+    },
   });
 
   if (response.status === 204) return undefined as T;
@@ -32,4 +37,23 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
     throw new ApiError(response.status, message, fieldErrors);
   }
   return body as T;
+}
+
+export async function requestBlob(path: string): Promise<Blob> {
+  const response = await fetch(`/api${path}`, {
+    headers: authHeaders(),
+  });
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    const fieldErrors =
+      response.status === 400 && body && typeof body === "object" ? body : {};
+    throw new ApiError(
+      response.status,
+      body?.detail ?? "Unable to download the requested file.",
+      fieldErrors,
+    );
+  }
+
+  return response.blob();
 }

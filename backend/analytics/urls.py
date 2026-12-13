@@ -5,6 +5,7 @@ from .views import (
     AIConversationViewSet,
     AIMessageViewSet,
     AIToolCallViewSet,
+    AudioTranscriptionView,
     AnalyticsChatView,
 )
 
@@ -15,4 +16,5 @@ router.register(r'tool-calls', AIToolCallViewSet)
 
 urlpatterns = [
     path('chat/', AnalyticsChatView.as_view(), name='analytics-chat'),
+    path('transcribe/', AudioTranscriptionView.as_view(), name='analytics-transcribe'),
 ] + router.urls

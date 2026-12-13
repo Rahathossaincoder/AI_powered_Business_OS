@@ -7,7 +7,7 @@ Line numbers below refer to the files exactly as delivered in this folder.
 
 ## 0. Project context
 
-- The backend is a Django project with catalog and branch-level inventory APIs. Its SQLite database may contain existing data; back it up before applying migrations.
+- The backend is a Django project with shared-workspace registration, catalog, branch-level inventory, analytics, customer, order, and billing APIs. Its SQLite database may contain existing data; back it up before applying migrations.
 - `products.html`: the page layout, stat cards, table columns, search/category filter, and the add-product modal were used as the visual spec.
 - `business_os_database_er_documentation.txt`: followed these rules: tenant isolation by `organization_id`, backend decides the tenant, `UNIQUE(organization_id, sku)`, stock is not stored on Product.
 - `business-os-tailwind-codex-commands.txt` (Command 06 and 25): products list with search, category/status/price filters, grid/table toggle, pagination; detail page; create/edit with validation, error states, success toast, cancel confirmation; endpoints `GET/POST /api/products/`, `GET/PATCH/DELETE /api/products/:id/`, `GET /api/categories/`. Tailwind-only styling, no UI library.
@@ -41,21 +41,21 @@ Three rules the backend enforces that the frontend can never override:
 ### Backend
 1. `cd backend`, create and activate a virtual environment, then install `pip install -r requirements.txt`.
 2. Set `DJANGO_SECRET_KEY` and `DJANGO_ALLOWED_HOSTS` for deployment. `DJANGO_DEBUG` defaults to `true` for local development; production startup requires both values and should set `DJANGO_DEBUG=false`. Behind a trusted HTTPS proxy, also set `DJANGO_USE_X_FORWARDED_PROTO=true`; customize `DJANGO_CSRF_TRUSTED_ORIGINS` and `CORS_ALLOWED_ORIGINS` for the deployed frontend.
-3. Run `python manage.py migrate` to create/update the database schema. This repository's checked-in SQLite database may contain existing data, so back it up before migrating it.
+3. Set `SHARED_WORKSPACE_SLUG` to the slug of the existing organization (defaults to `wavespace`) and ensure it has an active main branch. Run `python manage.py migrate` to create/update the schema; this repository's checked-in SQLite database may contain existing data, so back it up before migrating it.
 4. For disposable demo data only, run `python manage.py seed_demo`. It creates a demo account (`shakib` / `shakib123`); never use that account in production.
-5. Start the API with `python manage.py runserver`. Register at `POST /api/users/register/` and sign in with email/password at `POST /api/auth/token/`; refresh with `POST /api/auth/token/refresh/`. The React client sends the access token stored as `access_token` in local storage.
+5. Start the API with `python manage.py runserver`. Register at `POST /api/users/register/`; each account is linked to the configured shared organization. Sign in with email/password at `POST /api/auth/token/`; refresh with `POST /api/auth/token/refresh/`. The React client sends the access token stored as `access_token` in local storage.
 6. Run `python manage.py check`, `python manage.py makemigrations --check --dry-run`, and `python manage.py test`.
-7. The AI Analyst also needs Ollama running locally with the configured model (`qwen3.5:4b`): install Ollama, run `ollama pull qwen3.5:4b`, and keep the Ollama service running while using the chat.
+7. The AI Analyst chat needs Ollama running locally with the configured model (`qwen3.5:4b`). Voice transcription uses the local Whisper model and may download its model files on the first recording.
 
 ### Frontend
 1. `cd frontend && npm install`
 2. Copy `.env.example` to `.env.local` only if you need the optional local Basic-auth fallback; normal UI use signs in through the login page and JWT.
-3. In one terminal, run `cd backend && python manage.py runserver`; in another, run `cd frontend && npm run dev`. Open http://localhost:5173/register to create an account, then use the Products, Inventory, and AI Analyst pages. Vite proxies `/api` to Django, so no CORS problems in dev.
+3. In one terminal, run `cd backend && python manage.py runserver`; in another, run `cd frontend && npm run dev`. Open http://localhost:5173/register to create an account, then use the Products, Inventory, Customers, Orders, Invoices, and AI Analyst pages. Vite proxies `/api` to Django, so no CORS problems in dev.
 
 ## 3. What was verified, and what was not
 
 Verified:
-- Backend tests cover catalog behavior, tenant isolation, inventory adjustments and ledger consistency, email-based JWT authentication, account registration, and the AI chat API.
+- Backend tests cover catalog behavior, tenant isolation, inventory adjustments and ledger consistency, email-based JWT authentication, shared-workspace registration, analytics transcription, and invoice/receipt PDF downloads.
 - A live HTTP check with curl (Basic auth) created and listed a product.
 - `npm run build` (TypeScript strict + Vite production build) succeeds.
 
@@ -65,7 +65,6 @@ Not verified:
 
 Deliberately left out of update 1 (depends on other modules or your decision):
 - Image upload (the `image` column is exposed but the form has no upload field).
-- Product detail "sales summary", "recent inventory transactions", "recent orders" (need Orders/Inventory endpoints from teammates).
 - Permission checks (`products.create` etc.). Right now any logged-in employee of the organization can use the API.
 - Audit log entries on create/update/deactivate.
 - Currency is hard-coded USD in `utils/format.ts`.

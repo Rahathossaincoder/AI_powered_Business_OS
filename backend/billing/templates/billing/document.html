@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>{{ title }} {{ number }}</title>
+<style>
+  @page { size: A4; margin: 1.6cm; }
+  body { font-family: Helvetica, Arial, sans-serif; font-size: 11px; color: #111827; }
+  h1 { font-size: 20px; margin: 0; }
+  .muted { color: #6b7280; }
+  .right { text-align: right; }
+  .head td { vertical-align: top; }
+  .status { font-weight: bold; }
+  .items { width: 100%; margin-top: 18px; }
+  .items th { text-align: left; background-color: #f3f4f6; padding: 6px; border-bottom: 1px solid #d1d5db; font-size: 10px; }
+  .items th.right { text-align: right; }
+  .items td { padding: 6px; border-bottom: 1px solid #e5e7eb; }
+  .totals { width: 45%; margin-left: 55%; margin-top: 14px; }
+  .totals td { padding: 4px 6px; }
+  .grand td { border-top: 1px solid #111827; font-weight: bold; font-size: 13px; }
+  .foot { margin-top: 30px; text-align: center; color: #6b7280; font-size: 10px; }
+</style>
+</head>
+<body>
+  <table class="head" width="100%">
+    <tr>
+      <td>
+        <h1>{{ organization }}</h1>
+        <div class="muted">{{ title }}</div>
+      </td>
+      <td class="right">
+        <h1>{{ number }}</h1>
+        <div class="muted">{{ date|date:"M d, Y" }}</div>
+        <div class="status">{{ invoice.get_status_display|upper }}</div>
+      </td>
+    </tr>
+  </table>
+
+  <table class="head" width="100%" style="margin-top:16px">
+    <tr>
+      <td>
+        <div class="muted">Customer</div>
+        <div><b>{{ customer_name }}</b>{% if customer_code %} ({{ customer_code }}){% endif %}</div>
+      </td>
+      <td class="right">
+        <div class="muted">Order</div>
+        <div><b>{{ order.order_number }}</b></div>
+        {% if payment_method %}
+        <div class="muted" style="margin-top:6px">Payment method</div>
+        <div><b>{{ payment_method }}</b></div>
+        {% endif %}
+      </td>
+    </tr>
+  </table>
+
+  <table class="items">
+    <tr>
+      <th>ITEM</th>
+      <th class="right">QTY</th>
+      <th class="right">PRICE</th>
+      <th class="right">TOTAL</th>
+    </tr>
+    {% for item in items %}
+    <tr>
+      <td>{{ item.product.name }}</td>
+      <td class="right">{{ item.quantity }}</td>
+      <td class="right">{{ item.unit_price }}</td>
+      <td class="right">{{ item.line_total }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  <table class="totals">
+    <tr><td class="muted">Subtotal</td><td class="right">{{ invoice.subtotal }}</td></tr>
+    <tr><td class="muted">Discount</td><td class="right">-{{ invoice.discount }}</td></tr>
+    <tr><td class="muted">Tax</td><td class="right">{{ invoice.tax }}</td></tr>
+    <tr class="grand"><td>{% if kind == "receipt" %}Total paid{% else %}Total{% endif %}</td><td class="right">{{ invoice.total_amount }}</td></tr>
+  </table>
+
+  <div class="foot">Thank you for your business.</div>
+</body>
+</html>

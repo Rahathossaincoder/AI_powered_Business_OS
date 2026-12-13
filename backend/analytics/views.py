@@ -1,4 +1,5 @@
 from rest_framework import status, viewsets
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -6,6 +7,7 @@ from rest_framework.views import APIView
 from users.views import ensure_user_workspace
 
 from .ai.ai_service import query_database_assistant
+from .ai.whisper_service import transcribe_audio
 from .models import AIConversation, AIMessage, AIToolCall
 from .serializers import AIConversationSerializer, AIMessageSerializer, AIToolCallSerializer
 
@@ -76,3 +78,30 @@ class AnalyticsChatView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+
+
+class AudioTranscriptionView(APIView):
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request):
+        audio = request.FILES.get("audio")
+        if audio is None:
+            return Response(
+                {"detail": "An 'audio' file is required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            transcript = transcribe_audio(audio)
+        except ValueError as error:
+            return Response(
+                {"detail": str(error)},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        except RuntimeError as error:
+            return Response(
+                {"detail": str(error)},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+        return Response({"text": transcript}, status=status.HTTP_200_OK)

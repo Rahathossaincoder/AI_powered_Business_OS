@@ -10,6 +10,9 @@ urlpatterns = [
     path("api/auth/token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
     path("api/users/", include("users.urls")),
     path("api/analytics/", include("analytics.urls")),
+    path("api/customers/", include("customers.urls")),
+    path("api/orders/", include("orders.urls")),
+    path("api/billing/", include("billing.urls")),
     path("api/", include("catalog.urls")),
     path("api/", include("inventory.urls")),
 ]

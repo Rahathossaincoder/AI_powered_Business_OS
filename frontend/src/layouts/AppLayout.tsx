@@ -1,4 +1,4 @@
-import { Boxes, Bot, LayoutGrid, Menu, Package, Users, X } from "lucide-react";
+import { Boxes, Bot, FileText, LayoutGrid, Menu, Package, ShoppingCart, Users, X } from "lucide-react";
 import { useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import SignOut from "../components/SignOut";
@@ -9,6 +9,8 @@ const NAV = [
   { to: "/inventory", label: "Inventory Ledger", icon: Boxes },
   { to: "/ai-analyst", label: "AI Analyst", icon: Bot },
   { to: "/customers", label: "Customers CRM", icon: Users },
+  { to: "/orders", label: "Orders", icon: ShoppingCart },
+  { to: "/billing", label: "Invoices", icon: FileText },
 ];
 
 export default function AppLayout() {

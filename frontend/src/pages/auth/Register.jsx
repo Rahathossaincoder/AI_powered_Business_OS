@@ -67,7 +67,7 @@ function Register() {
             Create Account
           </h1>
           <p className="text-xs text-gray-500">
-            Sign up with a unique email to access Wavespace OS.
+            New accounts join the shared Wavespace workspace.
           </p>
         </div>
 

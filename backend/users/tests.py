@@ -1,7 +1,7 @@
 from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
 
-from core.models import Organization
+from core.models import Branch, Organization
 from users.models import Employee
 
 User = get_user_model()
@@ -15,6 +15,12 @@ class JwtAuthenticationTests(APITestCase):
             password="test-password",
         )
         organization = Organization.objects.create(name="Wavespace", slug="wavespace")
+        Branch.objects.create(
+            organization=organization,
+            code="MAIN",
+            name="Main branch",
+            is_main_branch=True,
+        )
         Employee.objects.create(organization=organization, user=self.user)
 
     def test_access_token_authenticates_api_requests(self):
@@ -43,7 +49,7 @@ class JwtAuthenticationTests(APITestCase):
         self.assertEqual(refresh_response.status_code, 200, refresh_response.data)
         self.assertIn("access", refresh_response.data)
 
-    def test_owner_registration_creates_a_workspace_and_main_branch(self):
+    def test_owner_registration_joins_the_shared_workspace(self):
         response = self.client.post(
             "/api/users/register/",
             {
@@ -59,8 +65,11 @@ class JwtAuthenticationTests(APITestCase):
         user = User.objects.get(email="new-owner@example.com")
         self.assertTrue(user.check_password("new-password"))
         employee = Employee.objects.get(user=user)
-        self.assertEqual(employee.organization.email, user.email)
-        self.assertTrue(employee.organization.branches.filter(is_main_branch=True).exists())
+        self.assertEqual(employee.organization.slug, "wavespace")
+        self.assertEqual(Organization.objects.count(), 1)
+        self.assertTrue(
+            employee.organization.branches.filter(is_main_branch=True).exists()
+        )
 
     def test_registration_rejects_duplicate_email_case_insensitively(self):
         response = self.client.post(

@@ -6,3 +6,10 @@ export function sendAnalyticsMessage(message) {
     body: JSON.stringify({ message }),
   });
 }
+
+export function transcribeAudio(audio) {
+  return request("/analytics/transcribe/", {
+    method: "POST",
+    body: audio,
+  });
+}

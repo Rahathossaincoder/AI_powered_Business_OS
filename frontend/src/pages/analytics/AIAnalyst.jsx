@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { sendAnalyticsMessage } from "../../services/analytics";
+import { sendAnalyticsMessage, transcribeAudio } from "../../services/analytics";
 
 // ─── Initial message ─────────────────────────────────────────────────────────
 const INITIAL_MESSAGES = [
@@ -52,8 +52,14 @@ function AIAnalyst() {
   const [messages, setMessages]   = useState(INITIAL_MESSAGES);
   const [input, setInput]         = useState("");
   const [loading, setLoading]     = useState(false);
+  const [listening, setListening] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const [voiceError, setVoiceError] = useState("");
   const promptInputRef            = useRef(null);
   const chatBoxRef                = useRef(null);
+  const mediaRecorderRef          = useRef(null);
+  const mediaStreamRef            = useRef(null);
+  const audioChunksRef            = useRef([]);
 
   // Auto-scroll to bottom whenever messages change
   useEffect(() => {
@@ -61,6 +67,95 @@ function AIAnalyst() {
       chatBoxRef.current.scrollTop = chatBoxRef.current.scrollHeight;
     }
   }, [messages]);
+
+  useEffect(() => () => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+      mediaRecorderRef.current.onstop = null;
+      mediaRecorderRef.current.stop();
+    }
+    mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
+  }, []);
+
+  const toggleVoiceInput = async () => {
+    if (loading || transcribing) return;
+    if (listening && mediaRecorderRef.current) {
+      mediaRecorderRef.current.stop();
+      return;
+    }
+
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+      setVoiceError("Audio recording is not supported in this browser.");
+      return;
+    }
+
+    setVoiceError("");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+      audioChunksRef.current = [];
+      const mimeType = MediaRecorder.isTypeSupported("audio/webm")
+        ? "audio/webm"
+        : "";
+      const recorder = mimeType
+        ? new MediaRecorder(stream, { mimeType })
+        : new MediaRecorder(stream);
+
+      recorder.ondataavailable = (event) => {
+        if (event.data?.size) audioChunksRef.current.push(event.data);
+      };
+      recorder.onerror = () => {
+        setVoiceError("Microphone recording failed. Please try again.");
+        setListening(false);
+        stream.getTracks().forEach((track) => track.stop());
+        mediaStreamRef.current = null;
+      };
+      recorder.onstop = async () => {
+        setListening(false);
+        stream.getTracks().forEach((track) => track.stop());
+        mediaStreamRef.current = null;
+
+        const type = recorder.mimeType || "audio/webm";
+        const recording = new Blob(audioChunksRef.current, { type });
+        audioChunksRef.current = [];
+        if (!recording.size) {
+          setVoiceError("No audio was captured. Please try again.");
+          return;
+        }
+
+        const extension = type.includes("mp4") ? "mp4" : "webm";
+        const formData = new FormData();
+        formData.append("audio", recording, `voice.${extension}`);
+        setTranscribing(true);
+        try {
+          const result = await transcribeAudio(formData);
+          const transcript = result.text?.trim();
+          if (!transcript) {
+            setVoiceError("No speech was detected. Please try again.");
+            return;
+          }
+          setInput(transcript);
+          submitMessage(transcript);
+        } catch (error) {
+          setVoiceError(error.message || "Unable to transcribe the recording.");
+        } finally {
+          setTranscribing(false);
+        }
+      };
+
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setListening(true);
+    } catch (error) {
+      mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
+      mediaStreamRef.current = null;
+      setListening(false);
+      setVoiceError(
+        error?.name === "NotAllowedError"
+          ? "Microphone permission was denied."
+          : "Unable to access the microphone.",
+      );
+    }
+  };
 
   // ── Core submit logic ─────────────────────────────────────────────────────
   const submitMessage = async (query) => {
@@ -214,7 +309,7 @@ function AIAnalyst() {
           </div>
 
           {/* ── PROMPT INPUT FORM ────────────────────────────────────────── */}
-          <form id="chat-form" onSubmit={handleChatSubmit} className="flex gap-2">
+          <form id="chat-form" onSubmit={handleChatSubmit} className="flex flex-wrap gap-2">
             <input
               ref={promptInputRef}
               id="prompt-input"
@@ -222,8 +317,16 @@ function AIAnalyst() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Ask a question about your products or inventory..."
-              className="flex-1 px-4 py-2 bg-white border border-gray-200 rounded-xl text-xs focus:outline-none focus:border-indigo-600"
+              className="min-w-[180px] flex-1 px-4 py-2 bg-white border border-gray-200 rounded-xl text-xs focus:outline-none focus:border-indigo-600"
             />
+            <button
+              type="button"
+              onClick={toggleVoiceInput}
+              disabled={loading || transcribing}
+              className="px-4 py-2 border border-gray-200 rounded-xl text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+            >
+              {transcribing ? "Transcribing…" : listening ? "Stop recording" : "Use microphone"}
+            </button>
             <button
               id="submit-prompt-btn"
               type="submit"
@@ -232,6 +335,9 @@ function AIAnalyst() {
             >
               Submit
             </button>
+            {voiceError && (
+              <p role="alert" className="w-full text-xs text-rose-600">{voiceError}</p>
+            )}
           </form>
         </div>
 

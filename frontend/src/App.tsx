@@ -8,6 +8,9 @@ import ProductDetailPage from "./pages/ProductDetailPage";
 import ProductFormPage from "./pages/ProductFormPage";
 import ProductsPage from "./pages/ProductsPage";
 import ProtectedRoute from "./components/ProtectedRoute";
+import CustomersPage from "./pages/CustomersPage";
+import OrdersPage from "./pages/OrdersPage";
+import BillingPage from "./pages/BillingPage";
 
 
 export default function App() {
@@ -24,6 +27,9 @@ export default function App() {
           <Route path="/products/:id/edit" element={<ProductFormPage />} />
           <Route path="/inventory" element={<InventoryPage />} />
           <Route path="/ai-analyst" element={<AIAnalyst />} />
+          <Route path="/customers" element={<CustomersPage />} />
+          <Route path="/orders" element={<OrdersPage />} />
+          <Route path="/billing" element={<BillingPage />} />
           <Route path="*" element={<p className="p-8 text-sm text-gray-500">Page not found.</p>} />
         </Route>
       </Route>
