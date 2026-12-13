@@ -1,7 +1,7 @@
-from django.core.exceptions import ValidationError
+from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
-from django.utils.text import slugify
 from rest_framework import status, viewsets
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -25,36 +25,52 @@ from .serializers import (
 )
 
 
-def _create_personal_workspace(user: User) -> Organization:
-    """Provision an isolated Organization, Branch, Role, and Employee link for a new user."""
+def _join_shared_workspace(user: User) -> Organization:
+    """Link a user to the configured shared workspace."""
     display_name = user.get_full_name().strip() or user.email.split('@')[0]
-    org_name = f"{display_name}'s Workspace"
-    base_slug = slugify(f'{display_name}-{user.user_id}')[:140] or f'workspace-{user.user_id}'
+    organization = Organization.objects.filter(
+        slug=settings.SHARED_WORKSPACE_SLUG,
+        is_active=True,
+    ).first()
+    if organization is None:
+        raise ImproperlyConfigured(
+            f'Active shared workspace "{settings.SHARED_WORKSPACE_SLUG}" was not found.'
+        )
 
-    organization = Organization.objects.create(
-        name=org_name,
-        slug=base_slug,
-        email=user.email,
-    )
-    branch = Branch.objects.create(
+    branch = Branch.objects.filter(
         organization=organization,
-        code='BR-001',
-        name='Main Branch',
-        email=user.email,
+        is_active=True,
         is_main_branch=True,
-    )
-    role = Role.objects.create(
+    ).order_by('branch_id').first()
+    if branch is None:
+        raise ImproperlyConfigured(
+            f'Active main branch for shared workspace "{organization.slug}" was not found.'
+        )
+
+    role, _ = Role.objects.get_or_create(
         organization=organization,
         name='Owner',
-        description='Workspace owner role',
-        is_system_role=True,
+        defaults={
+            'description': 'Shared workspace member',
+            'is_system_role': True,
+        },
     )
+    employee_code_prefix = f'USR-{user.user_id}'
+    employee_code = employee_code_prefix
+    suffix = 1
+    while Employee.objects.filter(
+        organization=organization,
+        employee_code=employee_code,
+    ).exists():
+        employee_code = f'{employee_code_prefix}-{suffix}'
+        suffix += 1
+
     Employee.objects.create(
         organization=organization,
         branch=branch,
         user=user,
         role=role,
-        employee_code='EMP-001',
+        employee_code=employee_code,
         first_name=user.first_name or display_name,
         last_name=user.last_name or '',
         email=user.email,
@@ -65,7 +81,7 @@ def _create_personal_workspace(user: User) -> Organization:
 
 
 def ensure_user_workspace(user: User) -> int:
-    """Return the user's organization ID, creating a personal workspace if none exists yet."""
+    """Return the user's organization ID, joining the shared workspace if needed."""
     org_id = get_user_primary_organization_id(user)
     if org_id is not None:
         return org_id
@@ -74,12 +90,12 @@ def ensure_user_workspace(user: User) -> int:
         org_id = get_user_primary_organization_id(user)
         if org_id is not None:
             return org_id
-        organization = _create_personal_workspace(user)
+        organization = _join_shared_workspace(user)
         return organization.organization_id
 
 
 class OwnerRegisterView(APIView):
-    """Account registration endpoint — allows unique emails, rejects duplicates, creates isolated workspace."""
+    """Register a unique account and link it to the shared workspace."""
 
     permission_classes = [AllowAny]
 
@@ -131,7 +147,7 @@ class OwnerRegisterView(APIView):
                 )
                 user.set_password(password)
                 user.save()
-                organization = _create_personal_workspace(user)
+                organization = _join_shared_workspace(user)
         except IntegrityError:
             return Response(
                 {'detail': 'An account with this email already exists.'},

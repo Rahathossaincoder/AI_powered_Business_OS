@@ -55,6 +55,7 @@ INSTALLED_APPS = [
 ]
 
 AUTH_USER_MODEL = 'users.User'
+SHARED_WORKSPACE_SLUG = 'wavespace-hq'
 
 MIDDLEWARE = [
     'corsheaders.middleware.CorsMiddleware',
